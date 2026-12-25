@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexTrade Pro — Platform Simulasi Trading & Wallet</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tone.js for subtle UI sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgMain: '#0B0E14',
+                        bgPanel: '#131722',
+                        bgCard: '#1A1F2E',
+                        bgHover: '#23293A',
+                        borderSubtle: '#262C3D',
+                        tradeUp: '#0ECB81',
+                        tradeDown: '#F6465D',
+                        brandAccent: '#F0B90B',
+                        brandBlue: '#2962FF'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for Trading Terminal Aesthetic */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0E14;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #262C3D;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3A4259;
+        }
+        body {
+            background-color: #0B0E14;
+            color: #EAECEF;
+            overflow-x: hidden;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Range Slider Custom Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #F0B90B;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 8px rgba(240, 185, 11, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #262C3D;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-brandAccent selection:text-black">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-bgPanel border-b border-borderSubtle sticky top-0 z-30">
+        <div class="max-w-[1920px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+            <!-- Brand & Navigation -->
+            <div class="flex items-center gap-4 lg:gap-6">
+                <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchMainView('terminal')">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brandAccent to-amber-600 flex items-center justify-center text-bgMain font-bold shadow-lg shadow-amber-500/20">
+                        <i data-lucide="candlestick-chart" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-base sm:text-lg tracking-tight text-white">NexTrade<span class="text-brandAccent">Pro</span></span>
+                        <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-brandAccent/15 text-brandAccent border border-brandAccent/30">Demo Live</span>
+                    </div>
+                </div>
+
+                <nav class="hidden md:flex items-center gap-1">
+                    <button id="nav-terminal" onclick="switchMainView('terminal')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-bgCard text-white border border-borderSubtle transition">
+                        Terminal Trading
+                    </button>
+                    <button id="nav-wallet" onclick="switchMainView('wallet')" class="px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-bgHover transition flex items-center gap-1.5">
+                        <i data-lucide="wallet" class="w-4 h-4"></i> Wallet & Mutasi
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Account Balance & Quick Actions -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Equity Display -->
+                <div class="hidden lg:flex items-center gap-4 bg-bgMain/80 border border-borderSubtle px-3.5 py-1.5 rounded-lg">
+                    <div>
+                        <div class="text-[10px] text-gray-400 uppercase tracking-wider">Total Ekuitas</div>
+                        <div id="header-equity" class="text-xs font-mono font-semibold text-white tabular-nums">Rp 100.000.000</div>
+                    </div>
+                    <div class="h-6 w-[1px] bg-borderSubtle"></div>
+                    <div>
+                        <div class="text-[10px] text-gray-400 uppercase tracking-wider">Saldo Tersedia</div>
+                        <div id="header-available" class="text-xs font-mono font-semibold text-tradeUp tabular-nums">Rp 100.000.000</div>
+                    </div>
+                </div>
+
+                <!-- Deposit / Topup Button -->
+                <button onclick="openWalletModal('deposit')" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-brandAccent hover:bg-amber-400 text-bgMain font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition shadow-md shadow-amber-500/10">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Top-Up</span>
+                </button>
+
+                <!-- Withdraw Button -->
+                <button onclick="openWalletModal('withdraw')" class="px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-bgCard hover:bg-bgHover text-white border border-borderSubtle font-medium text-xs sm:text-sm flex items-center gap-1.5 transition">
+                    <i data-lucide="arrow-up-right" class="w-4 h-4 text-gray-300"></i>
+                    <span class="hidden sm:inline">Tarik Dana</span>
+                </button>
+
+                <!-- Mobile Wallet Tab Button -->
+                <button onclick="toggleMobileView()" id="mobile-view-btn" class="md:hidden p-2 rounded-lg bg-bgCard border border-borderSubtle text-gray-300 hover:text-white" title="Wallet & Mutasi">
+                    <i data-lucide="wallet" class="w-4 h-4"></i>
+                </button>
+
+                <!-- Reset Demo Account -->
+                <button onclick="openResetModal()" class="p-2 rounded-lg bg-bgCard hover:bg-red-500/10 border border-borderSubtle hover:border-red-500/40 text-gray-400 hover:text-tradeDown transition" title="Reset Akun Demo">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN VIEW 1: TRADING TERMINAL -->
+    <main id="view-terminal" class="max-w-[1920px] mx-auto p-2 sm:p-3 space-y-2.5">
+        
+        <!-- Asset Selector & Live Ticker Strip -->
+        <div class="bg-bgPanel border border-borderSubtle rounded-xl p-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
+            <!-- Asset Dropdown & Quick Pills -->
+            <div class="flex items-center gap-3 flex-wrap">
+                <div class="relative">
+                    <select id="asset-selector" onchange="selectAsset(this.value)" class="appearance-none bg-bgCard hover:bg-bgHover border border-borderSubtle text-white font-bold text-sm sm:text-base rounded-lg pl-3 pr-9 py-2 cursor-pointer focus:outline-none focus:border-brandAccent transition">
+                        <option value="BTCUSDT">BTC/USDT • Bitcoin (Crypto)</option>
+                        <option value="ETHUSDT">ETH/USDT • Ethereum (Crypto)</option>
+                        <option value="BBCA">BBCA.JK • Bank Central Asia (Saham)</option>
+                        <option value="XAUUSD">XAU/USD • Emas Spot (Komoditas)</option>
+                        <option value="NVDA">NVDA • NVIDIA Corp (Saham US)</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <!-- Quick Asset Tabs (Desktop) -->
+                <div class="hidden xl:flex items-center gap-1.5" id="quick-asset-pills">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Live Market Stats -->
+            <div class="flex items-center gap-4 sm:gap-7 overflow-x-auto py-1 w-full sm:w-auto justify-between sm:justify-end">
+                <div>
+                    <div id="ticker-price" class="text-base sm:text-xl font-mono font-bold text-tradeUp tabular-nums">Rp 1.542.500.000</div>
+                    <div id="ticker-native-price" class="text-[11px] font-mono text-gray-400 tabular-nums">$96,406.25</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-gray-400">Perubahan 24j</div>
+                    <div id="ticker-change" class="text-xs sm:text-sm font-mono font-semibold text-tradeUp tabular-nums">+2.84%</div>
+                </div>
+                <div class="hidden sm:block">
+                    <div class="text-[11px] text-gray-400">Tertinggi 24j</div>
+                    <div id="ticker-high" class="text-xs sm:text-sm font-mono text-gray-200 tabular-nums">Rp 1.568.000.000</div>
+                </div>
+                <div class="hidden sm:block">
+                    <div class="text-[11px] text-gray-400">Terendah 24j</div>
+                    <div id="ticker-low" class="text-xs sm:text-sm font-mono text-gray-200 tabular-nums">Rp 1.495.200.000</div>
+                </div>
+                <div class="hidden md:block">
+                    <div class="text-[11px] text-gray-400">Volume 24j</div>
+                    <div id="ticker-vol" class="text-xs sm:text-sm font-mono text-gray-200 tabular-nums">Rp 428,5 M</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Core Workspace Grid: Chart + Orderbook + Order Form -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+            
+            <!-- Left/Center Column: Interactive Chart (7 cols on lg, 7 cols on xl) -->
+            <div class="lg:col-span-8 xl:col-span-7 bg-bgPanel border border-borderSubtle rounded-xl flex flex-col overflow-hidden">
+                <!-- Chart Toolbar -->
+                <div class="px-3 py-2 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-2 bg-bgPanel">
+                    <div class="flex items-center gap-1" id="timeframe-buttons">
+                        <button onclick="setTimeframe('1m')" data-tf="1m" class="tf-btn px-2.5 py-1 rounded text-xs font-medium bg-bgCard text-brandAccent border border-brandAccent/40">1m</button>
+                        <button onclick="setTimeframe('5m')" data-tf="5m" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-bgHover">5m</button>
+                        <button onclick="setTimeframe('15m')" data-tf="15m" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-bgHover">15m</button>
+                        <button onclick="setTimeframe('1H')" data-tf="1H" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-bgHover">1H</button>
+                        <button onclick="setTimeframe('1D')" data-tf="1D" class="tf-btn px-2.5 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-bgHover">1D</button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Chart Type Switch -->
+                        <div class="flex bg-bgMain p-0.5 rounded-lg border border-borderSubtle">
+                            <button onclick="setChartType('candle')" id="btn-chart-candle" class="px-2.5 py-1 rounded-md text-xs font-medium bg-bgCard text-white flex items-center gap-1">
+                                <i data-lucide="candlestick-chart" class="w-3.5 h-3.5 text-brandAccent"></i> Candle
+                            </button>
+                            <button onclick="setChartType('line')" id="btn-chart-line" class="px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1">
+                                <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Line
+                            </button>
+                        </div>
+
+                        <!-- Indicators Toggle -->
+                        <button onclick="toggleIndicator('ema')" id="btn-ind-ema" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-500/15 text-blue-400 border border-blue-500/30 transition">
+                            EMA 9/21
+                        </button>
+                    </div>
+                </div>
+
+                <!-- OHLCV Legend Strip -->
+                <div class="px-3 py-1.5 border-b border-borderSubtle/50 flex flex-wrap items-center gap-3 text-[11px] font-mono bg-bgMain/40">
+                    <span class="text-gray-400">O: <span id="legend-o" class="text-gray-200">-</span></span>
+                    <span class="text-gray-400">H: <span id="legend-h" class="text-tradeUp">-</span></span>
+                    <span class="text-gray-400">L: <span id="legend-l" class="text-tradeDown">-</span></span>
+                    <span class="text-gray-400">C: <span id="legend-c" class="text-gray-200">-</span></span>
+                    <span class="text-blue-400">EMA9: <span id="legend-ema9">-</span></span>
+                    <span class="text-purple-400">EMA21: <span id="legend-ema21">-</span></span>
+                </div>
+
+                <!-- Interactive HTML5 Canvas Container -->
+                <div id="chart-container" class="relative w-full h-[360px] sm:h-[430px] bg-[#0E121B] cursor-crosshair select-none">
+                    <canvas id="trading-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Middle Column: Orderbook & Recent Trades (xl: 2 cols, hidden on smaller or stacked) -->
+            <div class="lg:col-span-4 xl:col-span-2 bg-bgPanel border border-borderSubtle rounded-xl flex flex-col justify-between overflow-hidden">
+                <!-- Orderbook Header -->
+                <div class="px-3 py-2.5 border-b border-borderSubtle flex items-center justify-between">
+                    <span class="text-xs font-semibold text-gray-200 uppercase tracking-wider">Order Book</span>
+                    <span class="text-[10px] font-mono text-gray-400 bg-bgCard px-1.5 py-0.5 rounded">Spread 0.02%</span>
+                </div>
+
+                <!-- Column Titles -->
+                <div class="grid grid-cols-2 px-3 py-1.5 text-[10px] font-medium text-gray-400 border-b border-borderSubtle/50">
+                    <span>Harga (IDR)</span>
+                    <span class="text-right">Jumlah</span>
+                </div>
+
+                <!-- Asks (Sell Orders - Red) -->
+                <div id="orderbook-asks" class="flex flex-col-reverse px-2 py-1 space-y-0.5 space-y-reverse text-[11px] font-mono">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Current Spread Price -->
+                <div class="my-1 px-3 py-2 bg-bgCard/80 border-y border-borderSubtle flex items-center justify-between">
+                    <span id="ob-mid-price" class="text-sm font-mono font-bold text-tradeUp tabular-nums">Rp 1.542.500.000</span>
+                    <i id="ob-trend-icon" data-lucide="arrow-up" class="w-4 h-4 text-tradeUp"></i>
+                </div>
+
+                <!-- Bids (Buy Orders - Green) -->
+                <div id="orderbook-bids" class="px-2 py-1 space-y-0.5 text-[11px] font-mono">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Recent Market Trades -->
+                <div class="border-t border-borderSubtle mt-1">
+                    <div class="px-3 py-1.5 text-[10px] font-semibold text-gray-400 uppercase tracking-wider bg-bgMain/30">
+                        Transaksi Pasar Live
+                    </div>
+                    <div id="recent-trades-list" class="px-3 py-1.5 space-y-1 max-h-[125px] overflow-hidden text-[11px] font-mono">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Order Execution Panel (xl: 3 cols, lg: 12 cols) -->
+            <div class="lg:col-span-12 xl:col-span-3 bg-bgPanel border border-borderSubtle rounded-xl p-3.5 flex flex-col justify-between">
+                <div>
+                    <!-- Side Switch: Buy (Long) vs Sell (Short) -->
+                    <div class="grid grid-cols-2 gap-1.5 p-1 bg-bgMain rounded-xl border border-borderSubtle mb-3.5">
+                        <button id="side-buy-btn" onclick="setOrderSide('BUY')" class="py-2 rounded-lg font-bold text-xs sm:text-sm bg-tradeUp text-bgMain shadow-md transition">
+                            BELI / LONG
+                        </button>
+                        <button id="side-sell-btn" onclick="setOrderSide('SELL')" class="py-2 rounded-lg font-bold text-xs sm:text-sm text-gray-400 hover:text-white transition">
+                            JUAL / SHORT
+                        </button>
+                    </div>
+
+                    <!-- Order Type Tabs: Market vs Limit -->
+                    <div class="flex items-center justify-between border-b border-borderSubtle pb-2.5 mb-3">
+                        <div class="flex gap-3">
+                            <button id="type-market-btn" onclick="setOrderType('MARKET')" class="text-xs font-semibold text-brandAccent border-b-2 border-brandAccent pb-1">
+                                Market Order
+                            </button>
+                            <button id="type-limit-btn" onclick="setOrderType('LIMIT')" class="text-xs font-semibold text-gray-400 hover:text-white pb-1">
+                                Limit Order
+                            </button>
+                        </div>
+                        <span class="text-[11px] text-gray-400">Fee: <span class="text-gray-200 font-mono">0.1%</span></span>
+                    </div>
+
+                    <!-- Available Balance Info -->
+                    <div class="flex items-center justify-between text-xs mb-3 bg-bgMain/60 px-3 py-2 rounded-lg border border-borderSubtle/60">
+                        <span class="text-gray-400">Saldo Tersedia</span>
+                        <span id="panel-available-balance" class="font-mono font-semibold text-white tabular-nums">Rp 100.000.000</span>
+                    </div>
+
+                    <!-- Limit Price Input (Hidden in Market Mode) -->
+                    <div id="limit-price-group" class="hidden mb-3">
+                        <label class="block text-xs text-gray-400 mb-1">Harga Limit (IDR)</label>
+                        <div class="relative">
+                            <input type="number" id="input-limit-price" oninput="recalculateOrder()" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-lg px-3 py-2 text-sm font-mono text-white focus:outline-none" placeholder="Masukkan harga target">
+                            <button onclick="fillCurrentPrice()" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] bg-bgCard hover:bg-bgHover text-brandAccent px-2 py-1 rounded">
+                                Last
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Margin Amount Input -->
+                    <div class="mb-3">
+                        <div class="flex justify-between text-xs mb-1">
+                            <label class="text-gray-400">Nominal Margin (IDR)</label>
+                            <span id="order-asset-qty" class="font-mono text-gray-300 text-[11px]">≈ 0.0000 BTC</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="input-margin-amount" oninput="recalculateOrder()" value="5000000" min="10000" step="50000" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-lg pl-3 pr-14 py-2.5 text-sm font-mono font-semibold text-white focus:outline-none">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-400">IDR</span>
+                        </div>
+                        <!-- Quick Percentage Buttons -->
+                        <div class="grid grid-cols-4 gap-1.5 mt-2">
+                            <button onclick="setMarginPercent(0.10)" class="py-1 rounded bg-bgCard hover:bg-bgHover text-[11px] font-mono text-gray-300 border border-borderSubtle">10%</button>
+                            <button onclick="setMarginPercent(0.25)" class="py-1 rounded bg-bgCard hover:bg-bgHover text-[11px] font-mono text-gray-300 border border-borderSubtle">25%</button>
+                            <button onclick="setMarginPercent(0.50)" class="py-1 rounded bg-bgCard hover:bg-bgHover text-[11px] font-mono text-gray-300 border border-borderSubtle">50%</button>
+                            <button onclick="setMarginPercent(1.00)" class="py-1 rounded bg-bgCard hover:bg-bgHover text-[11px] font-mono text-gray-300 border border-borderSubtle">100%</button>
+                        </div>
+                    </div>
+
+                    <!-- Leverage Slider (1x - 20x) -->
+                    <div class="mb-3.5 bg-bgMain/50 p-2.5 rounded-lg border border-borderSubtle/60">
+                        <div class="flex items-center justify-between text-xs mb-1.5">
+                            <span class="text-gray-400 flex items-center gap-1">
+                                <i data-lucide="zap" class="w-3.5 h-3.5 text-brandAccent"></i> Leverage
+                            </span>
+                            <span id="leverage-display" class="font-mono font-bold text-brandAccent bg-brandAccent/15 px-2 py-0.5 rounded">5x</span>
+                        </div>
+                        <input type="range" id="input-leverage" min="1" max="20" value="5" oninput="updateLeverage(this.value)" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-gray-500 mt-1">
+                            <span>1x</span>
+                            <span>5x</span>
+                            <span>10x</span>
+                            <span>15x</span>
+                            <span>20x</span>
+                        </div>
+                    </div>
+
+                    <!-- Optional TP / SL Toggle -->
+                    <div class="mb-3.5">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="toggle-tpsl" onchange="toggleTpSlFields()" class="w-4 h-4 rounded accent-brandAccent bg-bgMain border-borderSubtle">
+                            <span class="text-xs font-medium text-gray-300">Take Profit / Stop Loss (TP/SL)</span>
+                        </label>
+                        <div id="tpsl-fields" class="hidden grid-cols-2 gap-2 mt-2">
+                            <div>
+                                <label class="block text-[10px] text-tradeUp mb-0.5">Take Profit (IDR)</label>
+                                <input type="number" id="input-tp" class="w-full bg-bgMain border border-borderSubtle focus:border-tradeUp rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none" placeholder="Opsional">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-tradeDown mb-0.5">Stop Loss (IDR)</label>
+                                <input type="number" id="input-sl" class="w-full bg-bgMain border border-borderSubtle focus:border-tradeDown rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none" placeholder="Opsional">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Order Summary & Submit Button -->
+                <div class="border-t border-borderSubtle pt-3 space-y-2">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-gray-400">Nilai Posisi (Notional)</span>
+                        <span id="summary-notional" class="font-mono text-white tabular-nums">Rp 25.000.000</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span class="text-gray-400">Estimasi Likuidasi</span>
+                        <span id="summary-liq" class="font-mono text-amber-400 tabular-nums">Rp 1.249.425.000</span>
+                    </div>
+                    <div class="flex justify-between text-xs">
+                        <span class="text-gray-400">Biaya Trading (0.1%)</span>
+                        <span id="summary-fee" class="font-mono text-gray-300 tabular-nums">Rp 25.000</span>
+                    </div>
+
+                    <button id="submit-order-btn" onclick="executeOrder()" class="w-full mt-2 py-3 rounded-xl font-bold text-sm bg-tradeUp hover:brightness-110 text-bgMain shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                        <span>Buka Posisi Long BTC</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Active Positions, Open Limit Orders & Trade History -->
+        <div class="bg-bgPanel border border-borderSubtle rounded-xl overflow-hidden">
+            <!-- Tabs Header -->
+            <div class="px-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-2 bg-bgPanel">
+                <div class="flex items-center gap-4">
+                    <button onclick="switchPortfolioTab('positions')" id="tab-positions" class="py-3 text-xs sm:text-sm font-semibold text-brandAccent border-b-2 border-brandAccent flex items-center gap-1.5">
+                        Posisi Aktif <span id="badge-positions" class="px-1.5 py-0.2 rounded-full text-[11px] bg-brandAccent/20 text-brandAccent font-mono">0</span>
+                    </button>
+                    <button onclick="switchPortfolioTab('open-orders')" id="tab-open-orders" class="py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-white flex items-center gap-1.5">
+                        Limit Order Tertunda <span id="badge-open-orders" class="px-1.5 py-0.2 rounded-full text-[11px] bg-bgCard text-gray-300 font-mono">0</span>
+                    </button>
+                    <button onclick="switchPortfolioTab('history')" id="tab-history" class="py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-white">
+                        Riwayat Order
+                    </button>
+                </div>
+
+                <!-- Summary PnL Pill -->
+                <div class="py-2 flex items-center gap-3 text-xs">
+                    <span class="text-gray-400">Unrealized PnL:</span>
+                    <span id="total-unrealized-pnl" class="font-mono font-bold text-gray-200 tabular-nums">Rp 0 (0.00%)</span>
+                </div>
+            </div>
+
+            <!-- Tab Content 1: Active Positions -->
+            <div id="content-positions" class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[820px]">
+                    <thead>
+                        <tr class="text-[11px] font-medium text-gray-400 border-b border-borderSubtle bg-bgMain/40">
+                            <th class="py-2.5 px-4">Instrumen</th>
+                            <th class="py-2.5 px-3">Arah / Lev</th>
+                            <th class="py-2.5 px-3">Ukuran (Margin)</th>
+                            <th class="py-2.5 px-3">Harga Masuk</th>
+                            <th class="py-2.5 px-3">Harga Pasar</th>
+                            <th class="py-2.5 px-3">Est. Likuidasi</th>
+                            <th class="py-2.5 px-3">TP / SL</th>
+                            <th class="py-2.5 px-3">Unrealized PnL</th>
+                            <th class="py-2.5 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="positions-table-body" class="divide-y divide-borderSubtle/50 text-xs font-mono">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab Content 2: Open Limit Orders -->
+            <div id="content-open-orders" class="hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[720px]">
+                    <thead>
+                        <tr class="text-[11px] font-medium text-gray-400 border-b border-borderSubtle bg-bgMain/40">
+                            <th class="py-2.5 px-4">Waktu</th>
+                            <th class="py-2.5 px-3">Instrumen</th>
+                            <th class="py-2.5 px-3">Arah / Lev</th>
+                            <th class="py-2.5 px-3">Harga Target</th>
+                            <th class="py-2.5 px-3">Margin</th>
+                            <th class="py-2.5 px-3">TP / SL</th>
+                            <th class="py-2.5 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="open-orders-table-body" class="divide-y divide-borderSubtle/50 text-xs font-mono">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab Content 3: Closed Order History -->
+            <div id="content-history" class="hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[780px]">
+                    <thead>
+                        <tr class="text-[11px] font-medium text-gray-400 border-b border-borderSubtle bg-bgMain/40">
+                            <th class="py-2.5 px-4">Waktu Tutup</th>
+                            <th class="py-2.5 px-3">Instrumen</th>
+                            <th class="py-2.5 px-3">Arah</th>
+                            <th class="py-2.5 px-3">Harga Masuk</th>
+                            <th class="py-2.5 px-3">Harga Keluar</th>
+                            <th class="py-2.5 px-3">Status</th>
+                            <th class="py-2.5 px-4 text-right">Realized PnL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-borderSubtle/50 text-xs font-mono">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- MAIN VIEW 2: WALLET & MUTASI DANA -->
+    <main id="view-wallet" class="hidden max-w-6xl mx-auto p-3 sm:p-6 space-y-6">
+        <!-- Back to Terminal Breadcrumb -->
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-white">Dompet & Manajemen Dana</h1>
+                <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Kelola saldo simulasi IDR, lakukan Top-Up instan, atau tarik dana ke rekening bank/e-wallet.</p>
+            </div>
+            <button onclick="switchMainView('terminal')" class="px-3.5 py-2 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs sm:text-sm font-medium text-white flex items-center gap-1.5 transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Kembali ke Terminal
+            </button>
+        </div>
+
+        <!-- Wallet Balance Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-5 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Estimasi Ekuitas</span>
+                    <div class="w-8 h-8 rounded-lg bg-brandAccent/15 text-brandAccent flex items-center justify-center">
+                        <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="wallet-total-equity" class="text-2xl font-mono font-bold text-white tabular-nums">Rp 100.000.000</div>
+                <div class="text-xs text-gray-400 mt-2">Termasuk margin aktif & Unrealized PnL</div>
+            </div>
+
+            <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Saldo Tersedia (Free Margin)</span>
+                    <div class="w-8 h-8 rounded-lg bg-tradeUp/15 text-tradeUp flex items-center justify-center">
+                        <i data-lucide="wallet" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="wallet-available-balance" class="text-2xl font-mono font-bold text-tradeUp tabular-nums">Rp 100.000.000</div>
+                <div class="text-xs text-gray-400 mt-2">Dapat digunakan untuk order baru / tarik dana</div>
+            </div>
+
+            <div class="bg-bgPanel border border-borderSubtle rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Margin Terpakai</span>
+                    <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                    </div>
+                </div>
+                <div id="wallet-used-margin" class="text-2xl font-mono font-bold text-blue-400 tabular-nums">Rp 0</div>
+                <div class="text-xs text-gray-400 mt-2">Terkunci pada posisi & limit order aktif</div>
+            </div>
+        </div>
+
+        <!-- Action Banner -->
+        <div class="bg-gradient-to-r from-bgPanel via-bgCard to-bgPanel border border-borderSubtle rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-brandAccent/15 border border-brandAccent/30 flex items-center justify-center text-brandAccent shrink-0">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-white text-sm sm:text-base">Simulasi Pembayaran Real-Time (VA, QRIS & BI-FAST)</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Uji coba alur deposit instan dan penarikan dana tanpa risiko finansial nyata.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <button onclick="openWalletModal('deposit')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-brandAccent hover:bg-amber-400 text-bgMain font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                    <i data-lucide="arrow-down-left" class="w-4 h-4"></i> Top-Up Saldo
+                </button>
+                <button onclick="openWalletModal('withdraw')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-bgMain hover:bg-bgHover text-white border border-borderSubtle font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                    <i data-lucide="arrow-up-right" class="w-4 h-4"></i> Tarik Dana
+                </button>
+            </div>
+        </div>
+
+        <!-- Mutasi Transaksi Dana Table -->
+        <div class="bg-bgPanel border border-borderSubtle rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-bold text-base text-white flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-4 h-4 text-brandAccent"></i> Riwayat Mutasi Dana (Deposit & Withdraw)
+                </h2>
+                <span id="wallet-tx-count" class="text-xs text-gray-400 font-mono">0 Transaksi</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[760px]">
+                    <thead>
+                        <tr class="text-xs font-medium text-gray-400 border-b border-borderSubtle bg-bgMain/50">
+                            <th class="py-3 px-5">ID Transaksi</th>
+                            <th class="py-3 px-4">Waktu</th>
+                            <th class="py-3 px-4">Jenis</th>
+                            <th class="py-3 px-4">Metode / Tujuan</th>
+                            <th class="py-3 px-4">Nominal</th>
+                            <th class="py-3 px-4">Biaya Admin</th>
+                            <th class="py-3 px-5 text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="wallet-history-table-body" class="divide-y divide-borderSubtle/50 text-xs font-mono">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: WALLET TOP-UP & WITHDRAW -->
+    <div id="wallet-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-bgPanel border border-borderSubtle rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl animate-fade-in">
+            <!-- Modal Header & Tabs -->
+            <div class="px-5 pt-4 pb-3 border-b border-borderSubtle flex items-center justify-between">
+                <div class="flex gap-2 bg-bgMain p-1 rounded-xl border border-borderSubtle">
+                    <button id="modal-tab-deposit" onclick="switchModalTab('deposit')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-brandAccent text-bgMain transition">
+                        Top-Up (Deposit)
+                    </button>
+                    <button id="modal-tab-withdraw" onclick="switchModalTab('withdraw')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition">
+                        Tarik Dana (Withdraw)
+                    </button>
+                </div>
+                <button onclick="closeWalletModal()" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-bgHover transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- DEPOSIT FLOW -->
+            <div id="modal-deposit-body" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <!-- Step 1: Select Method & Amount -->
+                <div id="deposit-step-1" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-2">1. Pilih Metode Pembayaran</label>
+                        <div class="grid grid-cols-2 gap-2" id="deposit-methods-grid">
+                            <button type="button" onclick="selectDepositMethod('BCA Virtual Account', 'VA', '880108129948210')" class="dep-method-btn active-method p-3 rounded-xl border border-brandAccent bg-brandAccent/10 text-left transition">
+                                <div class="font-bold text-xs text-white">BCA Virtual Account</div>
+                                <div class="text-[10px] text-gray-400 mt-0.5">Otomatis • Bebas Biaya</div>
+                            </button>
+                            <button type="button" onclick="selectDepositMethod('Mandiri Virtual Account', 'VA', '890228129948210')" class="dep-method-btn p-3 rounded-xl border border-borderSubtle bg-bgMain hover:bg-bgHover text-left transition">
+                                <div class="font-bold text-xs text-white">Mandiri VA</div>
+                                <div class="text-[10px] text-gray-400 mt-0.5">Otomatis • Bebas Biaya</div>
+                            </button>
+                            <button type="button" onclick="selectDepositMethod('QRIS Instan (Semua Bank/E-Wallet)', 'QRIS', 'ID1029384756NEXTRADE')" class="dep-method-btn p-3 rounded-xl border border-borderSubtle bg-bgMain hover:bg-bgHover text-left transition">
+                                <div class="font-bold text-xs text-white">QRIS Instan</div>
+                                <div class="text-[10px] text-gray-400 mt-0.5">Scan QR • Instan 24/7</div>
+                            </button>
+                            <button type="button" onclick="selectDepositMethod('GoPay / OVO / DANA', 'EWALLET', '0812-9948-2100')" class="dep-method-btn p-3 rounded-xl border border-borderSubtle bg-bgMain hover:bg-bgHover text-left transition">
+                                <div class="font-bold text-xs text-white">E-Wallet (GoPay/DANA)</div>
+                                <div class="text-[10px] text-gray-400 mt-0.5">Deep Link • Bebas Biaya</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1.5">2. Nominal Top-Up (IDR)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-gray-400">Rp</span>
+                            <input type="number" id="deposit-amount-input" value="10000000" min="50000" step="50000" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl pl-10 pr-4 py-3 text-base font-mono font-bold text-white focus:outline-none">
+                        </div>
+                        <div class="grid grid-cols-4 gap-2 mt-2">
+                            <button type="button" onclick="setDepositAmount(1000000)" class="py-1.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-mono text-gray-200">+1 Jt</button>
+                            <button type="button" onclick="setDepositAmount(5000000)" class="py-1.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-mono text-gray-200">+5 Jt</button>
+                            <button type="button" onclick="setDepositAmount(25000000)" class="py-1.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-mono text-gray-200">+25 Jt</button>
+                            <button type="button" onclick="setDepositAmount(100000000)" class="py-1.5 rounded-lg bg-bgCard hover:bg-bgHover border border-borderSubtle text-xs font-mono text-gray-200">+100 Jt</button>
+                        </div>
+                    </div>
+
+                    <button onclick="proceedToDepositPayment()" class="w-full py-3 rounded-xl bg-brandAccent hover:bg-amber-400 text-bgMain font-bold text-sm transition shadow-lg shadow-amber-500/15">
+                        Lanjutkan ke Pembayaran
+                    </button>
+                </div>
+
+                <!-- Step 2: Simulated VA / QRIS Payment Instruction -->
+                <div id="deposit-step-2" class="hidden space-y-4">
+                    <div class="bg-bgMain border border-borderSubtle rounded-xl p-4 text-center space-y-3">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 text-[11px] font-medium">
+                            <i data-lucide="clock" class="w-3.5 h-3.5"></i> Menunggu Pembayaran Simulasi
+                        </div>
+                        <div>
+                            <div class="text-xs text-gray-400">Total Pembayaran</div>
+                            <div id="pay-display-amount" class="text-2xl font-mono font-bold text-white mt-0.5">Rp 10.000.000</div>
+                        </div>
+
+                        <!-- Dynamic VA or QR Visual -->
+                        <div id="pay-va-box" class="bg-bgCard border border-borderSubtle rounded-xl p-3">
+                            <div id="pay-method-title" class="text-xs text-gray-400 mb-1">Nomor Virtual Account BCA</div>
+                            <div class="flex items-center justify-center gap-2">
+                                <span id="pay-va-number" class="text-lg font-mono font-bold text-brandAccent tracking-wider">880108129948210</span>
+                                <button onclick="copyVaNumber()" class="p-1.5 rounded bg-bgHover text-gray-300 hover:text-white" title="Salin Kode">
+                                    <i data-lucide="copy" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="pay-qr-box" class="hidden flex-col items-center justify-center bg-white p-3 rounded-xl w-44 h-44 mx-auto">
+                            <!-- Crisp SVG QR Simulation -->
+                            <svg viewBox="0 0 100 100" class="w-full h-full fill-black">
+                                <rect x="10" y="10" width="25" height="25" fill="none" stroke="black" stroke-width="5"/>
+                                <rect x="17" y="17" width="11" height="11"/>
+                                <rect x="65" y="10" width="25" height="25" fill="none" stroke="black" stroke-width="5"/>
+                                <rect x="72" y="17" width="11" height="11"/>
+                                <rect x="10" y="65" width="25" height="25" fill="none" stroke="black" stroke-width="5"/>
+                                <rect x="17" y="72" width="11" height="11"/>
+                                <rect x="42" y="12" width="6" height="6"/><rect x="52" y="18" width="6" height="12"/>
+                                <rect x="12" y="42" width="12" height="6"/><rect x="30" y="45" width="15" height="6"/>
+                                <rect x="50" y="42" width="8" height="8"/><rect x="65" y="45" width="12" height="6"/>
+                                <rect x="82" y="42" width="8" height="14"/><rect x="42" y="60" width="10" height="10"/>
+                                <rect x="58" y="65" width="6" height="18"/><rect x="70" y="70" width="18" height="8"/>
+                                <rect x="42" y="80" width="10" height="10"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button onclick="resetDepositStep()" class="w-1/3 py-2.5 rounded-xl bg-bgCard hover:bg-bgHover text-gray-300 font-semibold text-xs border border-borderSubtle">
+                            Ubah Metode
+                        </button>
+                        <button onclick="confirmSimulatedDeposit()" class="w-2/3 py-2.5 rounded-xl bg-tradeUp hover:brightness-110 text-bgMain font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Konfirmasi Sudah Bayar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- WITHDRAW FLOW -->
+            <div id="modal-withdraw-body" class="hidden p-5 space-y-3.5 max-h-[82vh] overflow-y-auto">
+                <div class="bg-bgMain border border-borderSubtle rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-xs text-gray-400">Saldo Dapat Ditarik</span>
+                    <span id="wd-available-display" class="text-sm font-mono font-bold text-tradeUp">Rp 100.000.000</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Bank / E-Wallet Tujuan</label>
+                        <select id="wd-bank" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white focus:outline-none">
+                            <option value="Bank BCA">Bank BCA (BI-FAST)</option>
+                            <option value="Bank Mandiri">Bank Mandiri (BI-FAST)</option>
+                            <option value="Bank BRI">Bank BRI (BI-FAST)</option>
+                            <option value="Bank BNI">Bank BNI (BI-FAST)</option>
+                            <option value="GoPay">GoPay E-Wallet</option>
+                            <option value="DANA">DANA E-Wallet</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-400 mb-1">Nomor Rekening / HP</label>
+                        <input type="text" id="wd-account-number" value="8830918274" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl px-3 py-2.5 text-xs sm:text-sm font-mono text-white focus:outline-none" placeholder="Contoh: 8830918274">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Nama Pemilik Rekening</label>
+                    <input type="text" id="wd-account-name" value="TRADER DEMO INDONESIA" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white uppercase focus:outline-none" placeholder="Nama sesuai buku tabungan">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs mb-1">
+                        <label class="text-gray-400">Nominal Penarikan (IDR)</label>
+                        <button type="button" onclick="setMaxWithdraw()" class="text-brandAccent hover:underline font-medium">Tarik Semua</button>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-gray-400">Rp</span>
+                        <input type="number" id="wd-amount-input" oninput="updateWithdrawSummary()" value="5000000" min="50000" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl pl-10 pr-4 py-2.5 text-sm font-mono font-bold text-white focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Security PIN Simulation -->
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">PIN Keamanan Transaksi (6 Digit Simulasi)</label>
+                    <input type="password" id="wd-pin-input" maxlength="6" value="123456" class="w-full bg-bgMain border border-borderSubtle focus:border-brandAccent rounded-xl px-3 py-2 text-center tracking-[0.5em] font-mono text-sm text-white focus:outline-none" placeholder="••••••">
+                </div>
+
+                <!-- Fee & Net Summary -->
+                <div class="bg-bgMain/70 border border-borderSubtle rounded-xl p-3 space-y-1.5 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Biaya Admin BI-FAST</span>
+                        <span class="font-mono text-gray-200">Rp 2.500</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-400">Estimasi Waktu Cair</span>
+                        <span class="text-tradeUp font-medium">Instan (1 - 3 Menit)</span>
+                    </div>
+                    <div class="flex justify-between pt-1.5 border-t border-borderSubtle font-semibold">
+                        <span class="text-gray-300">Dana Bersih Diterima</span>
+                        <span id="wd-net-receive" class="font-mono text-white">Rp 4.997.500</span>
+                    </div>
+                </div>
+
+                <button onclick="executeSimulatedWithdraw()" class="w-full py-3 rounded-xl bg-brandBlue hover:bg-blue-500 text-white font-bold text-sm transition shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
+                    <i data-lucide="send" class="w-4 h-4"></i> Proses Penarikan Dana
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: RESET DEMO ACCOUNT CONFIRMATION -->
+    <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-bgPanel border border-borderSubtle rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-red-500/15 text-tradeDown flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div class="text-center">
+                <h3 class="text-lg font-bold text-white">Reset Akun Demo?</h3>
+                <p class="text-xs sm:text-sm text-gray-400 mt-1.5">
+                    Semua posisi terbuka, limit order, riwayat trading, dan mutasi wallet akan dihapus. Saldo Anda akan dikembalikan ke <span class="text-white font-mono font-semibold">Rp 100.000.000</span>.
+                </p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeResetModal()" class="py-2.5 rounded-xl bg-bgCard hover:bg-bgHover text-gray-300 font-semibold text-xs sm:text-sm border border-borderSubtle">
+                    Batal
+                </button>
+                <button onclick="confirmResetAccount()" class="py-2.5 rounded-xl bg-tradeDown hover:brightness-110 text-white font-bold text-xs sm:text-sm">
+                    Ya, Reset Sekarang
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & ASSET DEFINITIONS (PERSISTED IN LOCALSTORAGE)
+        // =========================================================================
+        const STORAGE_KEY = 'nextrade_pro_state_v1';
+        const USD_TO_IDR = 16000;
+        const TRADING_FEE_RATE = 0.001; // 0.1%
+        const WITHDRAW_ADMIN_FEE = 2500;
+
+        const ASSETS = {
+            BTCUSDT: {
+                symbol: 'BTC/USDT',
+                code: 'BTCUSDT',
+                shortName: 'BTC',
+                name: 'Bitcoin',
+                category: 'Crypto',
+                priceIdr: 1542500000,
+                open24h: 1499900000,
+                high24h: 1568000000,
+                low24h: 1495200000,
+                vol24h: 'Rp 428,5 M',
+                volatility: 0.0022,
+                decimals: 0,
+                candles: []
+            },
+            ETHUSDT: {
+                symbol: 'ETH/USDT',
+                code: 'ETHUSDT',
+                shortName: 'ETH',
+                name: 'Ethereum',
+                category: 'Crypto',
+                priceIdr: 54800000,
+                open24h: 53100000,
+                high24h: 55600000,
+                low24h: 52800000,
+                vol24h: 'Rp 214,2 M',
+                volatility: 0.0026,
+                decimals: 0,
+                candles: []
+            },
+            BBCA: {
+                symbol: 'BBCA.JK',
+                code: 'BBCA',
+                shortName: 'BBCA',
+                name: 'Bank Central Asia Tbk',
+                category: 'Saham ID',
+                priceIdr: 10250,
+                open24h: 10125,
+                high24h: 10325,
+                low24h: 10075,
+                vol24h: 'Rp 892,4 M',
+                volatility: 0.0012,
+                decimals: 0,
+                candles: []
+            },
+            XAUUSD: {
+                symbol: 'XAU/USD',
+                code: 'XAUUSD',
+                shortName: 'GOLD',
+                name: 'Emas Spot Dunia',
+                category: 'Komoditas',
+                priceIdr: 43680000,
+                open24h: 43250000,
+                high24h: 43890000,
+                low24h: 43100000,
+                vol24h: 'Rp 310,8 M',
+                volatility: 0.0014,
+                decimals: 0,
+                candles: []
+            },
+            NVDA: {
+                symbol: 'NVDA',
+                code: 'NVDA',
+                shortName: 'NVDA',
+                name: 'NVIDIA Corporation',
+                category: 'Saham US',
+                priceIdr: 2288000,
+                open24h: 2210000,
+                high24h: 2315000,
+                low24h: 2195000,
+                vol24h: 'Rp 540,1 M',
+                volatility: 0.0024,
+                decimals: 0,
+                candles: []
+            }
+        };
+
+        // Default Application State
+        let appState = {
+            balance: 100000000, // Rp 100.000.000 Saldo Tersedia
+            positions: [],
+            openOrders: [],
+            orderHistory: [],
+            walletHistory: [
+                {
+                    id: 'TRX-INIT-001',
+                    time: new Date().toLocaleString('id-ID'),
+                    type: 'DEPOSIT',
+                    method: 'Saldo Awal Akun Demo',
+                    amount: 100000000,
+                    fee: 0,
+                    status: 'Berhasil'
+                }
+            ]
+        };
+
+        // UI & Chart Runtime State
+        let currentAssetCode = 'BTCUSDT';
+        let currentTimeframe = '1m';
+        let chartType = 'candle'; // 'candle' or 'line'
+        let showEma = true;
+        let orderSide = 'BUY'; // 'BUY' or 'SELL'
+        let orderType = 'MARKET'; // 'MARKET' or 'LIMIT'
+        let leverage = 5;
+        let selectedDepositMethod = { name: 'BCA Virtual Account', type: 'VA', code: '880108129948210' };
+        let mousePos = { x: null, y: null };
+        let recentTrades = [];
+
+        // =========================================================================
+        // 2. SOUND FEEDBACK (TONE.JS - SUBTLE & SAFE)
+        // =========================================================================
+        function playFeedbackSound(type) {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.005, decay: 0.1, sustain: 0, release: 0.1 }
+                }).toDestination();
+                synth.volume.value = -14;
+
+                if (type === 'order') {
+                    synth.triggerAttackRelease('C5', '16n');
+                } else if (type === 'profit') {
+                    synth.triggerAttackRelease('E5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('G5', '16n'), 80);
+                } else if (type === 'deposit') {
+                    synth.triggerAttackRelease('G5', '16n');
+                    setTimeout(() => synth.triggerAttackRelease('C6', '8n'), 90);
+                }
+            } catch (e) {
+                // Ignore audio block restrictions
+            }
+        }
+
+        // =========================================================================
+        // 3. FORMATTING & STORAGE HELPERS
+        // =========================================================================
+        function formatIDR(num) {
+            if (isNaN(num)) return 'Rp 0';
+            const sign = num < 0 ? '-' : '';
+            return sign + 'Rp ' + Math.abs(Math.round(num)).toLocaleString('id-ID');
+        }
+
+        function formatUSD(idrAmount) {
+            const usd = idrAmount / USD_TO_IDR;
+            return '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Gagal menyimpan state ke localStorage:', e);
+            }
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState = {
+                        balance: typeof parsed.balance === 'number' ? parsed.balance : 100000000,
+                        positions: Array.isArray(parsed.positions) ? parsed.positions : [],
+                        openOrders: Array.isArray(parsed.openOrders) ? parsed.openOrders : [],
+                        orderHistory: Array.isArray(parsed.orderHistory) ? parsed.orderHistory : [],
+                        walletHistory: Array.isArray(parsed.walletHistory) ? parsed.walletHistory : []
+                    };
+                }
+            } catch (e) {
+                console.error('Gagal memuat state:', e);
+            }
+        }
+
+        function showToast(title, message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-tradeUp bg-bgPanel text-white',
+                error: 'border-tradeDown bg-bgPanel text-white',
+                info: 'border-brandAccent bg-bgPanel text-white'
+            };
+            const iconNames = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+            const iconColors = {
+                success: 'text-tradeUp',
+                error: 'text-tradeDown',
+                info: 'text-brandAccent'
+            };
+
+            toast.className = `pointer-events-auto border-l-4 ${colors[type]} border border-borderSubtle rounded-xl p-3.5 shadow-2xl flex items-start gap-3 transition-all duration-300 transform translate-x-0`;
+            toast.innerHTML = `
+                <i data-lucide="${iconNames[type]}" class="w-5 h-5 ${iconColors[type]} shrink-0 mt-0.5"></i>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs font-bold text-white">${title}</div>
+                    <div class="text-[11px] text-gray-300 mt-0.5 leading-relaxed">${message}</div>
+                </div>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // =========================================================================
+        // 4. HISTORICAL CANDLE GENERATOR & LIVE MARKET ENGINE
+        // =========================================================================
+        function generateInitialCandles() {
+            const now = Date.now();
+            Object.keys(ASSETS).forEach(code => {
+                const asset = ASSETS[code];
+                const candles = [];
+                let price = asset.priceIdr * (0.975 + Math.random() * 0.02);
+                const count = 85;
+
+                for (let i = count; i >= 0; i--) {
+                    const time = now - i * 60000;
+                    const changePct = (Math.random() - 0.485) * asset.volatility * 2.5;
+                    const open = price;
+                    const close = i === 0 ? asset.priceIdr : Math.max(100, open * (1 + changePct));
+                    const wickUp = Math.max(open, close) * (1 + Math.random() * asset.volatility);
+                    const wickDown = Math.min(open, close) * (1 - Math.random() * asset.volatility);
+                    const volume = Math.floor(20 + Math.random() * 180);
+
+                    candles.push({
+                        time,
+                        open,
+                        high: wickUp,
+                        low: wickDown,
+                        close,
+                        volume
+                    });
+                    price = close;
+                }
+                asset.candles = candles;
+            });
+        }
+
+        function seedRecentTrades() {
+            recentTrades = [];
+            const asset = ASSETS[currentAssetCode];
+            for (let i = 0; i < 6; i++) {
+                const isBuy = Math.random() > 0.48;
+                const p = asset.priceIdr * (1 + (Math.random() - 0.5) * 0.001);
+                const qty = (Math.random() * 1.8 + 0.05).toFixed(3);
+                const t = new Date(Date.now() - i * 3000).toLocaleTimeString('id-ID', { hour12: false });
+                recentTrades.push({ price: p, qty, isBuy, time: t });
+            }
+        }
+
+        // Real-Time Tick Simulation (Every 950ms)
+        function startMarketSimulation() {
+            setInterval(() => {
+                Object.keys(ASSETS).forEach(code => {
+                    const asset = ASSETS[code];
+                    const deltaPct = (Math.random() - 0.495) * asset.volatility;
+                    const newPrice = Math.max(100, asset.priceIdr * (1 + deltaPct));
+                    asset.priceIdr = newPrice;
+
+                    if (newPrice > asset.high24h) asset.high24h = newPrice;
+                    if (newPrice < asset.low24h) asset.low24h = newPrice;
+
+                    // Update active candle
+                    const lastCandle = asset.candles[asset.candles.length - 1];
+                    if (lastCandle) {
+                        lastCandle.close = newPrice;
+                        if (newPrice > lastCandle.high) lastCandle.high = newPrice;
+                        if (newPrice < lastCandle.low) lastCandle.low = newPrice;
+                        lastCandle.volume += Math.floor(Math.random() * 8);
+                    }
+                });
+
+                // Add live trade for active asset
+                const activeAsset = ASSETS[currentAssetCode];
+                const isBuy = Math.random() > 0.48;
+                recentTrades.unshift({
+                    price: activeAsset.priceIdr,
+                    qty: (Math.random() * 1.4 + 0.02).toFixed(3),
+                    isBuy,
+                    time: new Date().toLocaleTimeString('id-ID', { hour12: false })
+                });
+                if (recentTrades.length > 6) recentTrades.pop();
+
+                // Check Pending Limit Orders & Active Positions (TP / SL / Liquidation)
+                processLimitOrders();
+                processActivePositions();
+
+                // Refresh UI
+                updateTickerUI();
+                updateOrderbookUI();
+                updateRecentTradesUI();
+                updatePortfolioUI();
+                recalculateOrder();
+                drawChart();
+            }, 950);
+
+            // Create new candle every 15 seconds for visual liveliness
+            setInterval(() => {
+                Object.keys(ASSETS).forEach(code => {
+                    const asset = ASSETS[code];
+                    const p = asset.priceIdr;
+                    asset.candles.push({
+                        time: Date.now(),
+                        open: p,
+                        high: p,
+                        low: p,
+                        close: p,
+                        volume: Math.floor(10 + Math.random() * 30)
+                    });
+                    if (asset.candles.length > 100) asset.candles.shift();
+                });
+            }, 15000);
+        }
+
+        // =========================================================================
+        // 5. TECHNICAL INDICATORS & HTML5 CANVAS CHART ENGINE
+        // =========================================================================
+        function calculateEMA(candles, period) {
+            const k = 2 / (period + 1);
+            const emaArray = [];
+            let prevEma = candles[0]?.close || 0;
+            candles.forEach((c, idx) => {
+                if (idx === 0) {
+                    emaArray.push(c.close);
+                } else {
+                    const ema = c.close * k + prevEma * (1 - k);
+                    emaArray.push(ema);
+                    prevEma = ema;
+                }
+            });
+            return emaArray;
+        }
+
+        function drawChart() {
+            const container = document.getElementById('chart-container');
+            const canvas = document.getElementById('trading-chart');
+            if (!container || !canvas) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const width = rect.width;
+            const height = rect.height;
+            const padRight = 88;
+            const padBottom = 26;
+            const padTop = 16;
+            const chartW = width - padRight;
+            const chartH = height - padBottom - padTop;
+            const volH = chartH * 0.18;
+
+            // Background
+            ctx.fillStyle = '#0E121B';
+            ctx.fillRect(0, 0, width, height);
+
+            const asset = ASSETS[currentAssetCode];
+            const candles = asset.candles.slice(-65);
+            if (candles.length === 0) return;
+
+            const ema9 = calculateEMA(candles, 9);
+            const ema21 = calculateEMA(candles, 21);
+
+            // Price Bounds
+            let minPrice = Infinity;
+            let maxPrice = -Infinity;
+            let maxVol = 0;
+
+            candles.forEach((c, i) => {
+                if (c.low < minPrice) minPrice = c.low;
+                if (c.high > maxPrice) maxPrice = c.high;
+                if (showEma) {
+                    minPrice = Math.min(minPrice, ema9[i], ema21[i]);
+                    maxPrice = Math.max(maxPrice, ema9[i], ema21[i]);
+                }
+                if (c.volume > maxVol) maxVol = c.volume;
+            });
+
+            const priceRange = (maxPrice - minPrice) || 1;
+            minPrice -= priceRange * 0.08;
+            maxPrice += priceRange * 0.08;
+            const totalRange = maxPrice - minPrice;
+
+            const priceToY = (p) => padTop + ((maxPrice - p) / totalRange) * (chartH - volH);
+
+            // Grid Lines & Right Price Axis
+            ctx.strokeStyle = '#1B2232';
+            ctx.lineWidth = 1;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#6B7280';
+            ctx.textAlign = 'left';
+
+            const gridSteps = 5;
+            for (let i = 0; i <= gridSteps; i++) {
+                const y = padTop + (i / gridSteps) * (chartH - volH);
+                const priceVal = maxPrice - (i / gridSteps) * totalRange;
+
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(chartW, y);
+                ctx.stroke();
+
+                ctx.fillText(Math.round(priceVal).toLocaleString('id-ID'), chartW + 6, y + 3);
+            }
+
+            // Right Axis Divider
+            ctx.strokeStyle = '#262C3D';
+            ctx.beginPath();
+            ctx.moveTo(chartW, 0);
+            ctx.lineTo(chartW, height);
+            ctx.stroke();
+
+            const stepX = chartW / candles.length;
+            const barW = Math.max(3, stepX * 0.62);
+
+            // Draw Volume Bars at Bottom
+            candles.forEach((c, idx) => {
+                const x = idx * stepX + stepX / 2;
+                const isUp = c.close >= c.open;
+                const vHeight = maxVol > 0 ? (c.volume / maxVol) * volH : 0;
+                ctx.fillStyle = isUp ? 'rgba(14, 203, 129, 0.22)' : 'rgba(246, 70, 93, 0.22)';
+                ctx.fillRect(x - barW / 2, padTop + chartH - vHeight, barW, vHeight);
+            });
+
+            // Draw Chart: Candlestick OR Smooth Line
+            if (chartType === 'candle') {
+                candles.forEach((c, idx) => {
+                    const x = idx * stepX + stepX / 2;
+                    const isUp = c.close >= c.open;
+                    const color = isUp ? '#0ECB81' : '#F6465D';
+
+                    const yHigh = priceToY(c.high);
+                    const yLow = priceToY(c.low);
+                    const yOpen = priceToY(c.open);
+                    const yClose = priceToY(c.close);
+
+                    // Wick
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(x, yHigh);
+                    ctx.lineTo(x, yLow);
+                    ctx.stroke();
+
+                    // Body
+                    ctx.fillStyle = color;
+                    const bodyTop = Math.min(yOpen, yClose);
+                    const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
+                    ctx.fillRect(x - barW / 2, bodyTop, barW, bodyH);
+                });
+            } else {
+                // Area Line Chart
+                const grad = ctx.createLinearGradient(0, padTop, 0, padTop + chartH);
+                grad.addColorStop(0, 'rgba(41, 98, 255, 0.35)');
+                grad.addColorStop(1, 'rgba(41, 98, 255, 0.0)');
+
+                ctx.beginPath();
+                candles.forEach((c, idx) => {
+                    const x = idx * stepX + stepX / 2;
+                    const y = priceToY(c.close);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = '#2962FF';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.lineTo((candles.length - 1) * stepX + stepX / 2, padTop + chartH);
+                ctx.lineTo(stepX / 2, padTop + chartH);
+                ctx.closePath();
+                ctx.fillStyle = grad;
+                ctx.fill();
+            }
+
+            // Draw EMA 9 & EMA 21 Indicators
+            if (showEma) {
+                // EMA 9 (Blue)
+                ctx.beginPath();
+                ema9.forEach((val, idx) => {
+                    const x = idx * stepX + stepX / 2;
+                    const y = priceToY(val);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = '#38BDF8';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+
+                // EMA 21 (Purple)
+                ctx.beginPath();
+                ema21.forEach((val, idx) => {
+                    const x = idx * stepX + stepX / 2;
+                    const y = priceToY(val);
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = '#C084FC';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+            }
+
+            // Current Live Price Horizontal Dashed Line & Badge
+            const lastC = candles[candles.length - 1];
+            const lastY = priceToY(lastC.close);
+            const isLastUp = lastC.close >= lastC.open;
+            const badgeColor = isLastUp ? '#0ECB81' : '#F6465D';
+
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = badgeColor;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, lastY);
+            ctx.lineTo(chartW, lastY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Price Tag on Right Axis
+            ctx.fillStyle = badgeColor;
+            ctx.fillRect(chartW + 1, lastY - 9, padRight - 2, 18);
+            ctx.fillStyle = '#0B0E14';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.fillText(Math.round(lastC.close).toLocaleString('id-ID'), chartW + 5, lastY + 3.5);
+
+            // Crosshair & Hover Legend Update
+            let hoveredCandle = lastC;
+            let hoveredIdx = candles.length - 1;
+
+            if (mousePos.x !== null && mousePos.x < chartW && mousePos.y < padTop + chartH) {
+                hoveredIdx = Math.min(candles.length - 1, Math.max(0, Math.floor(mousePos.x / stepX)));
+                hoveredCandle = candles[hoveredIdx];
+
+                ctx.setLineDash([3, 3]);
+                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                ctx.beginPath();
+                ctx.moveTo(mousePos.x, 0);
+                ctx.lineTo(mousePos.x, padTop + chartH);
+                ctx.moveTo(0, mousePos.y);
+                ctx.lineTo(chartW, mousePos.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Update OHLCV Legend DOM
+            document.getElementById('legend-o').textContent = Math.round(hoveredCandle.open).toLocaleString('id-ID');
+            document.getElementById('legend-h').textContent = Math.round(hoveredCandle.high).toLocaleString('id-ID');
+            document.getElementById('legend-l').textContent = Math.round(hoveredCandle.low).toLocaleString('id-ID');
+            document.getElementById('legend-c').textContent = Math.round(hoveredCandle.close).toLocaleString('id-ID');
+            document.getElementById('legend-ema9').textContent = Math.round(ema9[hoveredIdx] || 0).toLocaleString('id-ID');
+            document.getElementById('legend-ema21').textContent = Math.round(ema21[hoveredIdx] || 0).toLocaleString('id-ID');
+        }
+
+        // =========================================================================
+        // 6. TRADING ENGINE (ORDER EXECUTION, TP/SL, LIQUIDATION, PNL)
+        // =========================================================================
+        function setOrderSide(side) {
+            orderSide = side;
+            const buyBtn = document.getElementById('side-buy-btn');
+            const sellBtn = document.getElementById('side-sell-btn');
+            const submitBtn = document.getElementById('submit-order-btn');
+            const asset = ASSETS[currentAssetCode];
+
+            if (side === 'BUY') {
+                buyBtn.className = 'py-2 rounded-lg font-bold text-xs sm:text-sm bg-tradeUp text-bgMain shadow-md transition';
+                sellBtn.className = 'py-2 rounded-lg font-bold text-xs sm:text-sm text-gray-400 hover:text-white transition';
+                submitBtn.className = 'w-full mt-2 py-3 rounded-xl font-bold text-sm bg-tradeUp hover:brightness-110 text-bgMain shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2';
+                submitBtn.innerHTML = `<i data-lucide="trending-up" class="w-4 h-4"></i><span>Buka Posisi Long ${asset.shortName}</span>`;
+            } else {
+                sellBtn.className = 'py-2 rounded-lg font-bold text-xs sm:text-sm bg-tradeDown text-white shadow-md transition';
+                buyBtn.className = 'py-2 rounded-lg font-bold text-xs sm:text-sm text-gray-400 hover:text-white transition';
+                submitBtn.className = 'w-full mt-2 py-3 rounded-xl font-bold text-sm bg-tradeDown hover:brightness-110 text-white shadow-lg shadow-rose-500/20 transition flex items-center justify-center gap-2';
+                submitBtn.innerHTML = `<i data-lucide="trending-down" class="w-4 h-4"></i><span>Buka Posisi Short ${asset.shortName}</span>`;
+            }
+            lucide.createIcons();
+            recalculateOrder();
+        }
+
+        function setOrderType(type) {
+            orderType = type;
+            const mBtn = document.getElementById('type-market-btn');
+            const lBtn = document.getElementById('type-limit-btn');
+            const limitGroup = document.getElementById('limit-price-group');
+
+            if (type === 'MARKET') {
+                mBtn.className = 'text-xs font-semibold text-brandAccent border-b-2 border-brandAccent pb-1';
+                lBtn.className = 'text-xs font-semibold text-gray-400 hover:text-white pb-1';
+                limitGroup.classList.add('hidden');
+            } else {
+                lBtn.className = 'text-xs font-semibold text-brandAccent border-b-2 border-brandAccent pb-1';
+                mBtn.className = 'text-xs font-semibold text-gray-400 hover:text-white pb-1';
+                limitGroup.classList.remove('hidden');
+                fillCurrentPrice();
+            }
+            recalculateOrder();
+        }
+
+        function fillCurrentPrice() {
+            const asset = ASSETS[currentAssetCode];
+            document.getElementById('input-limit-price').value = Math.round(asset.priceIdr);
+            recalculateOrder();
+        }
+
+        function updateLeverage(val) {
+            leverage = parseInt(val, 10) || 1;
+            document.getElementById('leverage-display').textContent = leverage + 'x';
+            recalculateOrder();
+        }
+
+        function setMarginPercent(pct) {
+            const maxUsable = Math.floor(appState.balance / (1 + leverage * TRADING_FEE_RATE));
+            const amount = Math.max(10000, Math.floor(maxUsable * pct));
+            document.getElementById('input-margin-amount').value = amount;
+            recalculateOrder();
+        }
+
+        function toggleTpSlFields() {
+            const checked = document.getElementById('toggle-tpsl').checked;
+            const fields = document.getElementById('tpsl-fields');
+            if (checked) {
+                fields.classList.remove('hidden');
+                fields.classList.add('grid');
+            } else {
+                fields.classList.add('hidden');
+                fields.classList.remove('grid');
+            }
+        }
+
+        function recalculateOrder() {
+            const asset = ASSETS[currentAssetCode];
+            const execPrice = orderType === 'LIMIT'
+                ? (parseFloat(document.getElementById('input-limit-price').value) || asset.priceIdr)
+                : asset.priceIdr;
+
+            const margin = parseFloat(document.getElementById('input-margin-amount').value) || 0;
+            const notional = margin * leverage;
+            const fee = notional * TRADING_FEE_RATE;
+            const qty = execPrice > 0 ? notional / execPrice : 0;
+
+            // Liquidation price formula (90% margin loss threshold)
+            const liqRatio = 0.90 / leverage;
+            const liqPrice = orderSide === 'BUY'
+                ? execPrice * (1 - liqRatio)
+                : execPrice * (1 + liqRatio);
+
+            document.getElementById('order-asset-qty').textContent = `≈ ${qty.toFixed(4)} ${asset.shortName}`;
+            document.getElementById('summary-notional').textContent = formatIDR(notional);
+            document.getElementById('summary-liq').textContent = formatIDR(Math.max(0, liqPrice));
+            document.getElementById('summary-fee').textContent = formatIDR(fee);
+        }
+
+        function executeOrder() {
+            const asset = ASSETS[currentAssetCode];
+            const margin = parseFloat(document.getElementById('input-margin-amount').value);
+            if (isNaN(margin) || margin < 10000) {
+                showToast('Nominal Tidak Valid', 'Minimal margin transaksi adalah Rp 10.000.', 'error');
+                return;
+            }
+
+            const execPrice = orderType === 'LIMIT'
+                ? parseFloat(document.getElementById('input-limit-price').value)
+                : asset.priceIdr;
+
+            if (orderType === 'LIMIT' && (isNaN(execPrice) || execPrice <= 0)) {
+                showToast('Harga Limit Tidak Valid', 'Masukkan harga target Limit Order yang valid.', 'error');
+                return;
+            }
+
+            const notional = margin * leverage;
+            const fee = notional * TRADING_FEE_RATE;
+            const totalRequired = margin + fee;
+
+            if (totalRequired > appState.balance) {
+                showToast('Saldo Tidak Mencukupi', `Dibutuhkan ${formatIDR(totalRequired)} (termasuk fee). Silakan Top-Up saldo Anda.`, 'error');
+                return;
+            }
+
+            // Optional TP / SL Validation
+            const useTpSl = document.getElementById('toggle-tpsl').checked;
+            const tpVal = useTpSl ? parseFloat(document.getElementById('input-tp').value) : null;
+            const slVal = useTpSl ? parseFloat(document.getElementById('input-sl').value) : null;
+
+            // Deduct Margin + Fee
+            appState.balance -= totalRequired;
+
+            if (orderType === 'MARKET') {
+                const liqRatio = 0.90 / leverage;
+                const liqPrice = orderSide === 'BUY'
+                    ? execPrice * (1 - liqRatio)
+                    : execPrice * (1 + liqRatio);
+
+                appState.positions.unshift({
+                    id: 'POS-' + Date.now().toString().slice(-6),
+                    assetCode: asset.code,
+                    symbol: asset.symbol,
+                    side: orderSide,
+                    leverage,
+                    margin,
+                    notional,
+                    entryPrice: execPrice,
+                    liqPrice: Math.max(0, liqPrice),
+                    tp: tpVal && tpVal > 0 ? tpVal : null,
+                    sl: slVal && slVal > 0 ? slVal : null,
+                    openedAt: new Date().toLocaleTimeString('id-ID', { hour12: false })
+                });
+
+                playFeedbackSound('order');
+                showToast(
+                    `Posisi ${orderSide === 'BUY' ? 'Long' : 'Short'} Dibuka`,
+                    `${asset.symbol} (${leverage}x) di harga ${formatIDR(execPrice)}`,
+                    'success'
+                );
+            } else {
+                appState.openOrders.unshift({
+                    id: 'ORD-' + Date.now().toString().slice(-6),
+                    assetCode: asset.code,
+                    symbol: asset.symbol,
+                    side: orderSide,
+                    leverage,
+                    margin,
+                    fee,
+                    targetPrice: execPrice,
+                    tp: tpVal && tpVal > 0 ? tpVal : null,
+                    sl: slVal && slVal > 0 ? slVal : null,
+                    createdAt: new Date().toLocaleTimeString('id-ID', { hour12: false })
+                });
+
+                playFeedbackSound('order');
+                showToast(
+                    'Limit Order Dipasang',
+                    `${orderSide} ${asset.symbol} menunggu harga ${formatIDR(execPrice)}`,
+                    'info'
+                );
+            }
+
+            saveState();
+            updateAllBalancesUI();
+            updatePortfolioUI();
+        }
+
+        function processLimitOrders() {
+            if (appState.openOrders.length === 0) return;
+            let triggered = false;
+
+            appState.openOrders = appState.openOrders.filter(ord => {
+                const currentPrice = ASSETS[ord.assetCode]?.priceIdr;
+                if (!currentPrice) return true;
+
+                const shouldFill = (ord.side === 'BUY' && currentPrice <= ord.targetPrice) ||
+                                   (ord.side === 'SELL' && currentPrice >= ord.targetPrice);
+
+                if (shouldFill) {
+                    const notional = ord.margin * ord.leverage;
+                    const liqRatio = 0.90 / ord.leverage;
+                    const liqPrice = ord.side === 'BUY'
+                        ? ord.targetPrice * (1 - liqRatio)
+                        : ord.targetPrice * (1 + liqRatio);
+
+                    appState.positions.unshift({
+                        id: 'POS-' + Date.now().toString().slice(-6),
+                        assetCode: ord.assetCode,
+                        symbol: ord.symbol,
+                        side: ord.side,
+                        leverage: ord.leverage,
+                        margin: ord.margin,
+                        notional,
+                        entryPrice: ord.targetPrice,
+                        liqPrice: Math.max(0, liqPrice),
+                        tp: ord.tp,
+                        sl: ord.sl,
+                        openedAt: new Date().toLocaleTimeString('id-ID', { hour12: false })
+                    });
+
+                    showToast('Limit Order Tereksekusi!', `${ord.symbol} terisi pada harga ${formatIDR(ord.targetPrice)}`, 'success');
+                    triggered = true;
+                    return false;
+                }
+                return true;
+            });
+
+            if (triggered) {
+                playFeedbackSound('order');
+                saveState();
+            }
+        }
+
+        function calculatePositionPnL(pos) {
+            const currentPrice = ASSETS[pos.assetCode]?.priceIdr || pos.entryPrice;
+            const priceDiffPct = (currentPrice - pos.entryPrice) / pos.entryPrice;
+            const rawPnL = pos.side === 'BUY'
+                ? pos.notional * priceDiffPct
+                : -pos.notional * priceDiffPct;
+            const roePct = (rawPnL / pos.margin) * 100;
+            return { currentPrice, pnl: rawPnL, roePct };
+        }
+
+        function processActivePositions() {
+            if (appState.positions.length === 0) return;
+            let stateChanged = false;
+
+            appState.positions = appState.positions.filter(pos => {
+                const { currentPrice, pnl } = calculatePositionPnL(pos);
+
+                // 1. Check Liquidation
+                const isLiquidated = (pos.side === 'BUY' && currentPrice <= pos.liqPrice) ||
+                                     (pos.side === 'SELL' && currentPrice >= pos.liqPrice);
+                if (isLiquidated) {
+                    appState.orderHistory.unshift({
+                        closedAt: new Date().toLocaleString('id-ID'),
+                        symbol: pos.symbol,
+                        side: pos.side,
+                        leverage: pos.leverage,
+                        entryPrice: pos.entryPrice,
+                        exitPrice: currentPrice,
+                        status: 'Likuidasi',
+                        pnl: -pos.margin
+                    });
+                    showToast('Posisi Terlikuidasi!', `${pos.symbol} menyentuh harga likuidasi.`, 'error');
+                    stateChanged = true;
+                    return false;
+                }
+
+                // 2. Check Take Profit
+                if (pos.tp) {
+                    const hitTp = (pos.side === 'BUY' && currentPrice >= pos.tp) ||
+                                  (pos.side === 'SELL' && currentPrice <= pos.tp);
+                    if (hitTp) {
+                        closePositionInternal(pos, currentPrice, pnl, 'Take Profit');
+                        stateChanged = true;
+                        return false;
+                    }
+                }
+
+                // 3. Check Stop Loss
+                if (pos.sl) {
+                    const hitSl = (pos.side === 'BUY' && currentPrice <= pos.sl) ||
+                                  (pos.side === 'SELL' && currentPrice >= pos.sl);
+                    if (hitSl) {
+                        closePositionInternal(pos, currentPrice, pnl, 'Stop Loss');
+                        stateChanged = true;
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            if (stateChanged) {
+                saveState();
+                updateAllBalancesUI();
+            }
+        }
+
+        function closePositionInternal(pos, exitPrice, pnl, reason) {
+            const returnedFunds = Math.max(0, pos.margin + pnl);
+            appState.balance += returnedFunds;
+
+            appState.orderHistory.unshift({
+                closedAt: new Date().toLocaleString('id-ID'),
+                symbol: pos.symbol,
+                side: pos.side,
+                leverage: pos.leverage,
+                entryPrice: pos.entryPrice,
+                exitPrice,
+                status: reason,
+                pnl
+            });
+
+            if (pnl >= 0) {
+                playFeedbackSound('profit');
+                showToast(`${reason} Tercapai!`, `${pos.symbol} ditutup dengan profit ${formatIDR(pnl)}`, 'success');
+            } else {
+                showToast(`Posisi Ditutup (${reason})`, `${pos.symbol} realisasi PnL ${formatIDR(pnl)}`, 'info');
+            }
+        }
+
+        function closePositionById(posId) {
+            const idx = appState.positions.findIndex(p => p.id === posId);
+            if (idx === -1) return;
+            const pos = appState.positions[idx];
+            const { currentPrice, pnl } = calculatePositionPnL(pos);
+
+            appState.positions.splice(idx, 1);
+            closePositionInternal(pos, currentPrice, pnl, 'Ditutup Manual');
+
+            saveState();
+            updateAllBalancesUI();
+            updatePortfolioUI();
+        }
+
+        function cancelLimitOrder(orderId) {
+            const idx = appState.openOrders.findIndex(o => o.id === orderId);
+            if (idx === -1) return;
+            const ord = appState.openOrders[idx];
+
+            // Refund margin + fee
+            appState.balance += (ord.margin + ord.fee);
+            appState.openOrders.splice(idx, 1);
+
+            saveState();
+            updateAllBalancesUI();
+            updatePortfolioUI();
+            showToast('Limit Order Dibatalkan', `Dana ${formatIDR(ord.margin + ord.fee)} dikembalikan ke saldo.`, 'info');
+        }
+
+        // =========================================================================
+        // 7. WALLET TOP-UP (DEPOSIT) & WITHDRAW SIMULATION
+        // =========================================================================
+        function openWalletModal(tab = 'deposit') {
+            document.getElementById('wallet-modal').classList.remove('hidden');
+            switchModalTab(tab);
+        }
+
+        function closeWalletModal() {
+            document.getElementById('wallet-modal').classList.add('hidden');
+            resetDepositStep();
+        }
+
+        function switchModalTab(tab) {
+            const depTab = document.getElementById('modal-tab-deposit');
+            const wdTab = document.getElementById('modal-tab-withdraw');
+            const depBody = document.getElementById('modal-deposit-body');
+            const wdBody = document.getElementById('modal-withdraw-body');
+
+            if (tab === 'deposit') {
+                depTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-brandAccent text-bgMain transition';
+                wdTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition';
+                depBody.classList.remove('hidden');
+                wdBody.classList.add('hidden');
+            } else {
+                wdTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-brandBlue text-white transition';
+                depTab.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition';
+                wdBody.classList.remove('hidden');
+                depBody.classList.add('hidden');
+                document.getElementById('wd-available-display').textContent = formatIDR(appState.balance);
+                updateWithdrawSummary();
+            }
+        }
+
+        function selectDepositMethod(name, type, code) {
+            selectedDepositMethod = { name, type, code };
+            document.querySelectorAll('.dep-method-btn').forEach(btn => {
+                btn.className = 'dep-method-btn p-3 rounded-xl border border-borderSubtle bg-bgMain hover:bg-bgHover text-left transition';
+            });
+            event.currentTarget.className = 'dep-method-btn p-3 rounded-xl border border-brandAccent bg-brandAccent/10 text-left transition';
+        }
+
+        function setDepositAmount(amt) {
+            document.getElementById('deposit-amount-input').value = amt;
+        }
+
+        function proceedToDepositPayment() {
+            const amount = parseFloat(document.getElementById('deposit-amount-input').value);
+            if (isNaN(amount) || amount < 50000) {
+                showToast('Nominal Minimal Rp 50.000', 'Silakan masukkan nominal Top-Up minimal Rp 50.000.', 'error');
+                return;
+            }
+
+            document.getElementById('deposit-step-1').classList.add('hidden');
+            document.getElementById('deposit-step-2').classList.remove('hidden');
+
+            document.getElementById('pay-display-amount').textContent = formatIDR(amount);
+            document.getElementById('pay-method-title').textContent = selectedDepositMethod.name;
+            document.getElementById('pay-va-number').textContent = selectedDepositMethod.code;
+
+            if (selectedDepositMethod.type === 'QRIS') {
+                document.getElementById('pay-qr-box').classList.remove('hidden');
+                document.getElementById('pay-qr-box').classList.add('flex');
+                document.getElementById('pay-va-box').classList.add('hidden');
+            } else {
+                document.getElementById('pay-qr-box').classList.add('hidden');
+                document.getElementById('pay-qr-box').classList.remove('flex');
+                document.getElementById('pay-va-box').classList.remove('hidden');
+            }
+        }
+
+        function resetDepositStep() {
+            document.getElementById('deposit-step-1').classList.remove('hidden');
+            document.getElementById('deposit-step-2').classList.add('hidden');
+        }
+
+        function copyVaNumber() {
+            const text = document.getElementById('pay-va-number').textContent;
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast('Kode Disalin', `Nomor ${text} berhasil disalin ke clipboard.`, 'info');
+        }
+
+        function confirmSimulatedDeposit() {
+            const amount = parseFloat(document.getElementById('deposit-amount-input').value);
+            if (isNaN(amount) || amount < 50000) return;
+
+            appState.balance += amount;
+            appState.walletHistory.unshift({
+                id: 'DEP-' + Date.now().toString().slice(-6),
+                time: new Date().toLocaleString('id-ID'),
+                type: 'DEPOSIT',
+                method: selectedDepositMethod.name,
+                amount,
+                fee: 0,
+                status: 'Berhasil'
+            });
+
+            saveState();
+            updateAllBalancesUI();
+            renderWalletHistory();
+            closeWalletModal();
+            playFeedbackSound('deposit');
+            showToast('Top-Up Berhasil!', `Saldo sebesar ${formatIDR(amount)} telah ditambahkan ke akun Anda.`, 'success');
+        }
+
+        function setMaxWithdraw() {
+            document.getElementById('wd-amount-input').value = Math.max(0, Math.floor(appState.balance));
+            updateWithdrawSummary();
+        }
+
+        function updateWithdrawSummary() {
+            const amt = parseFloat(document.getElementById('wd-amount-input').value) || 0;
+            const net = Math.max(0, amt - WITHDRAW_ADMIN_FEE);
+            document.getElementById('wd-net-receive').textContent = formatIDR(net);
+        }
+
+        function executeSimulatedWithdraw() {
+            const bank = document.getElementById('wd-bank').value;
+            const accNum = document.getElementById('wd-account-number').value.trim();
+            const accName = document.getElementById('wd-account-name').value.trim();
+            const amount = parseFloat(document.getElementById('wd-amount-input').value);
+            const pin = document.getElementById('wd-pin-input').value.trim();
+
+            if (!accNum || accNum.length < 6) {
+                showToast('Nomor Rekening Tidak Valid', 'Masukkan nomor rekening/e-wallet tujuan minimal 6 digit.', 'error');
+                return;
+            }
+            if (!accName) {
+                showToast('Nama Pemilik Kosong', 'Masukkan nama pemilik rekening tujuan.', 'error');
+                return;
+            }
+            if (isNaN(amount) || amount < 50000) {
+                showToast('Nominal Minimal Rp 50.000', 'Minimal penarikan dana adalah Rp 50.000.', 'error');
+                return;
+            }
+            if (amount > appState.balance) {
+                showToast('Saldo Tidak Mencukupi', `Saldo tersedia Anda saat ini ${formatIDR(appState.balance)}.`, 'error');
+                return;
+            }
+            if (pin.length !== 6) {
+                showToast('PIN Keamanan Salah', 'Masukkan 6 digit PIN transaksi simulasi.', 'error');
+                return;
+            }
+
+            // Deduct from Available Balance
+            appState.balance -= amount;
+            const txId = 'WD-' + Date.now().toString().slice(-6);
+
+            appState.walletHistory.unshift({
+                id: txId,
+                time: new Date().toLocaleString('id-ID'),
+                type: 'WITHDRAW',
+                method: `${bank} • ${accNum} (${accName})`,
+                amount,
+                fee: WITHDRAW_ADMIN_FEE,
+                status: 'Diproses'
+            });
+
+            saveState();
+            updateAllBalancesUI();
+            renderWalletHistory();
+            closeWalletModal();
+            playFeedbackSound('order');
+            showToast('Penarikan Dana Diproses', `Transfer ${formatIDR(amount - WITHDRAW_ADMIN_FEE)} ke ${bank} sedang dikirim via BI-FAST.`, 'info');
+
+            // Simulate BI-FAST settlement after 3.5 seconds
+            setTimeout(() => {
+                const tx = appState.walletHistory.find(t => t.id === txId);
+                if (tx) {
+                    tx.status = 'Berhasil';
+                    saveState();
+                    renderWalletHistory();
+                    showToast('Dana Berhasil Cair!', `Penarikan ${txId} ke ${bank} telah berstatus Berhasil.`, 'success');
+                }
+            }, 3500);
+        }
+
+        // =========================================================================
+        // 8. UI RENDERING & NAVIGATION CONTROLLERS
+        // =========================================================================
+        function selectAsset(code) {
+            currentAssetCode = code;
+            document.getElementById('asset-selector').value = code;
+            seedRecentTrades();
+            renderQuickAssetPills();
+            updateTickerUI();
+            updateOrderbookUI();
+            updateRecentTradesUI();
+            setOrderSide(orderSide); // Refresh button label
+            if (orderType === 'LIMIT') fillCurrentPrice();
+            drawChart();
+        }
+
+        function renderQuickAssetPills() {
+            const container = document.getElementById('quick-asset-pills');
+            if (!container) return;
+            container.innerHTML = Object.keys(ASSETS).map(code => {
+                const a = ASSETS[code];
+                const isActive = code === currentAssetCode;
+                return `
+                    <button onclick="selectAsset('${code}')" class="px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                        isActive
+                            ? 'bg-brandAccent/15 text-brandAccent border-brandAccent/40'
+                            : 'bg-bgMain text-gray-400 border-borderSubtle hover:text-white'
+                    }">
+                        ${a.shortName}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setTimeframe(tf) {
+            currentTimeframe = tf;
+            document.querySelectorAll('.tf-btn').forEach(btn => {
+                if (btn.dataset.tf === tf) {
+                    btn.className = 'tf-btn px-2.5 py-1 rounded text-xs font-medium bg-bgCard text-brandAccent border border-brandAccent/40';
+                } else {
+                    btn.className = 'tf-btn px-2.5 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-bgHover';
+                }
+            });
+            // Slightly perturb historical candles to simulate timeframe zoom
+            const asset = ASSETS[currentAssetCode];
+            const mult = tf === '1m' ? 1 : tf === '5m' ? 1.4 : tf === '15m' ? 1.8 : tf === '1H' ? 2.4 : 3.2;
+            asset.candles.forEach((c, idx) => {
+                if (idx < asset.candles.length - 1) {
+                    const mid = (c.open + c.close) / 2;
+                    c.high = mid + (c.high - mid) * mult;
+                    c.low = Math.max(100, mid - (mid - c.low) * mult);
+                }
+            });
+            drawChart();
+        }
+
+        function setChartType(type) {
+            chartType = type;
+            const cBtn = document.getElementById('btn-chart-candle');
+            const lBtn = document.getElementById('btn-chart-line');
+            if (type === 'candle') {
+                cBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-bgCard text-white flex items-center gap-1';
+                lBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1';
+            } else {
+                lBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-bgCard text-white flex items-center gap-1';
+                cBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-gray-400 hover:text-white flex items-center gap-1';
+            }
+            drawChart();
+        }
+
+        function toggleIndicator(ind) {
+            if (ind === 'ema') {
+                showEma = !showEma;
+                const btn = document.getElementById('btn-ind-ema');
+                btn.className = showEma
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-500/15 text-blue-400 border border-blue-500/30 transition'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-bgMain text-gray-400 border border-borderSubtle transition';
+                drawChart();
+            }
+        }
+
+        function updateTickerUI() {
+            const asset = ASSETS[currentAssetCode];
+            const changePct = ((asset.priceIdr - asset.open24h) / asset.open24h) * 100;
+            const isUp = changePct >= 0;
+
+            const priceEl = document.getElementById('ticker-price');
+            priceEl.textContent = formatIDR(asset.priceIdr);
+            priceEl.className = `text-base sm:text-xl font-mono font-bold tabular-nums ${isUp ? 'text-tradeUp' : 'text-tradeDown'}`;
+
+            document.getElementById('ticker-native-price').textContent = formatUSD(asset.priceIdr);
+
+            const changeEl = document.getElementById('ticker-change');
+            changeEl.textContent = `${isUp ? '+' : ''}${changePct.toFixed(2)}%`;
+            changeEl.className = `text-xs sm:text-sm font-mono font-semibold tabular-nums ${isUp ? 'text-tradeUp' : 'text-tradeDown'}`;
+
+            document.getElementById('ticker-high').textContent = formatIDR(asset.high24h);
+            document.getElementById('ticker-low').textContent = formatIDR(asset.low24h);
+            document.getElementById('ticker-vol').textContent = asset.vol24h;
+        }
+
+        function updateOrderbookUI() {
+            const asset = ASSETS[currentAssetCode];
+            const mid = asset.priceIdr;
+            const asksEl = document.getElementById('orderbook-asks');
+            const bidsEl = document.getElementById('orderbook-bids');
+
+            let asksHtml = '';
+            let bidsHtml = '';
+
+            for (let i = 1; i <= 6; i++) {
+                const askPrice = mid * (1 + i * 0.00035);
+                const askQty = (Math.random() * 2.5 + 0.1).toFixed(3);
+                const askDepth = Math.min(100, Math.floor(Math.random() * 85 + 15));
+
+                asksHtml += `
+                    <div class="relative flex justify-between items-center py-0.5 px-1.5 rounded overflow-hidden">
+                        <div class="absolute right-0 top-0 bottom-0 bg-tradeDown/15" style="width: ${askDepth}%"></div>
+                        <span class="relative text-tradeDown tabular-nums">${Math.round(askPrice).toLocaleString('id-ID')}</span>
+                        <span class="relative text-gray-300 tabular-nums">${askQty}</span>
+                    </div>
+                `;
+
+                const bidPrice = mid * (1 - i * 0.00035);
+                const bidQty = (Math.random() * 2.5 + 0.1).toFixed(3);
+                const bidDepth = Math.min(100, Math.floor(Math.random() * 85 + 15));
+
+                bidsHtml += `
+                    <div class="relative flex justify-between items-center py-0.5 px-1.5 rounded overflow-hidden">
+                        <div class="absolute right-0 top-0 bottom-0 bg-tradeUp/15" style="width: ${bidDepth}%"></div>
+                        <span class="relative text-tradeUp tabular-nums">${Math.round(bidPrice).toLocaleString('id-ID')}</span>
+                        <span class="relative text-gray-300 tabular-nums">${bidQty}</span>
+                    </div>
+                `;
+            }
+
+            asksEl.innerHTML = asksHtml;
+            bidsEl.innerHTML = bidsHtml;
+            document.getElementById('ob-mid-price').textContent = formatIDR(mid);
+        }
+
+        function updateRecentTradesUI() {
+            const container = document.getElementById('recent-trades-list');
+            container.innerHTML = recentTrades.map(t => `
+                <div class="flex justify-between items-center tabular-nums">
+                    <span class="${t.isBuy ? 'text-tradeUp' : 'text-tradeDown'}">${Math.round(t.price).toLocaleString('id-ID')}</span>
+                    <span class="text-gray-300">${t.qty}</span>
+                    <span class="text-gray-500">${t.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateAllBalancesUI() {
+            let usedMargin = 0;
+            let unrealizedPnL = 0;
+
+            appState.positions.forEach(pos => {
+                usedMargin += pos.margin;
+                unrealizedPnL += calculatePositionPnL(pos).pnl;
+            });
+
+            appState.openOrders.forEach(ord => {
+                usedMargin += ord.margin;
+            });
+
+            const totalEquity = appState.balance + usedMargin + unrealizedPnL;
+
+            document.getElementById('header-equity').textContent = formatIDR(totalEquity);
+            document.getElementById('header-available').textContent = formatIDR(appState.balance);
+            document.getElementById('panel-available-balance').textContent = formatIDR(appState.balance);
+
+            // Wallet View Cards
+            document.getElementById('wallet-total-equity').textContent = formatIDR(totalEquity);
+            document.getElementById('wallet-available-balance').textContent = formatIDR(appState.balance);
+            document.getElementById('wallet-used-margin').textContent = formatIDR(usedMargin);
+        }
+
+        function updatePortfolioUI() {
+            updateAllBalancesUI();
+
+            // Update Badges
+            document.getElementById('badge-positions').textContent = appState.positions.length;
+            document.getElementById('badge-open-orders').textContent = appState.openOrders.length;
+
+            // 1. Render Active Positions
+            const posBody = document.getElementById('positions-table-body');
+            let totalUnrealized = 0;
+            let totalMargin = 0;
+
+            if (appState.positions.length === 0) {
+                posBody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-8 text-center text-gray-500 font-sans text-xs">
+                            Belum ada posisi trading aktif. Pilih aset dan buka posisi Long atau Short di panel kanan.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                posBody.innerHTML = appState.positions.map(pos => {
+                    const { currentPrice, pnl, roePct } = calculatePositionPnL(pos);
+                    totalUnrealized += pnl;
+                    totalMargin += pos.margin;
+                    const isProfit = pnl >= 0;
+
+                    return `
+                        <tr class="hover:bg-bgHover/50 transition">
+                            <td class="py-3 px-4 font-bold text-white">${pos.symbol}</td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-bold ${pos.side === 'BUY' ? 'bg-tradeUp/15 text-tradeUp' : 'bg-tradeDown/15 text-tradeDown'}">
+                                    ${pos.side === 'BUY' ? 'LONG' : 'SHORT'} ${pos.leverage}x
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 text-gray-200 tabular-nums">${formatIDR(pos.margin)}</td>
+                            <td class="py-3 px-3 text-gray-300 tabular-nums">${formatIDR(pos.entryPrice)}</td>
+                            <td class="py-3 px-3 text-white tabular-nums">${formatIDR(currentPrice)}</td>
+                            <td class="py-3 px-3 text-amber-400 tabular-nums">${formatIDR(pos.liqPrice)}</td>
+                            <td class="py-3 px-3 text-gray-400 text-[11px]">
+                                ${pos.tp ? `<span class="text-tradeUp">TP: ${Math.round(pos.tp).toLocaleString('id-ID')}</span>` : '-'} /
+                                ${pos.sl ? `<span class="text-tradeDown">SL: ${Math.round(pos.sl).toLocaleString('id-ID')}</span>` : '-'}
+                            </td>
+                            <td class="py-3 px-3 font-bold tabular-nums ${isProfit ? 'text-tradeUp' : 'text-tradeDown'}">
+                                ${isProfit ? '+' : ''}${formatIDR(pnl)} (${isProfit ? '+' : ''}${roePct.toFixed(2)}%)
+                            </td>
+                            <td class="py-3 px-4 text-right">
+                                <button onclick="closePositionById('${pos.id}')" class="px-3 py-1 rounded-lg bg-bgCard hover:bg-tradeDown hover:text-white text-gray-200 border border-borderSubtle text-[11px] font-sans font-semibold transition">
+                                    Close Position
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Total Unrealized PnL Header Indicator
+            const totalPnlEl = document.getElementById('total-unrealized-pnl');
+            const totalRoe = totalMargin > 0 ? (totalUnrealized / totalMargin) * 100 : 0;
+            const isTotalUp = totalUnrealized >= 0;
+            totalPnlEl.textContent = `${isTotalUp ? '+' : ''}${formatIDR(totalUnrealized)} (${isTotalUp ? '+' : ''}${totalRoe.toFixed(2)}%)`;
+            totalPnlEl.className = `font-mono font-bold tabular-nums ${totalUnrealized === 0 ? 'text-gray-300' : isTotalUp ? 'text-tradeUp' : 'text-tradeDown'}`;
+
+            // 2. Render Open Limit Orders
+            const openOrdBody = document.getElementById('open-orders-table-body');
+            if (appState.openOrders.length === 0) {
+                openOrdBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-gray-500 font-sans text-xs">
+                            Tidak ada Limit Order yang sedang menunggu eksekusi.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                openOrdBody.innerHTML = appState.openOrders.map(ord => `
+                    <tr class="hover:bg-bgHover/50 transition">
+                        <td class="py-3 px-4 text-gray-400">${ord.createdAt}</td>
+                        <td class="py-3 px-3 font-bold text-white">${ord.symbol}</td>
+                        <td class="py-3 px-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ord.side === 'BUY' ? 'bg-tradeUp/15 text-tradeUp' : 'bg-tradeDown/15 text-tradeDown'}">
+                                ${ord.side === 'BUY' ? 'LONG' : 'SHORT'} ${ord.leverage}x
+                            </span>
+                        </td>
+                        <td class="py-3 px-3 text-brandAccent tabular-nums">${formatIDR(ord.targetPrice)}</td>
+                        <td class="py-3 px-3 text-gray-200 tabular-nums">${formatIDR(ord.margin)}</td>
+                        <td class="py-3 px-3 text-gray-400 text-[11px]">${ord.tp ? formatIDR(ord.tp) : '-'} / ${ord.sl ? formatIDR(ord.sl) : '-'}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="cancelLimitOrder('${ord.id}')" class="px-3 py-1 rounded-lg bg-bgCard hover:bg-red-500/20 text-tradeDown border border-borderSubtle text-[11px] font-sans font-semibold transition">
+                                Batalkan
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // 3. Render Order History
+            const histBody = document.getElementById('history-table-body');
+            if (appState.orderHistory.length === 0) {
+                histBody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-gray-500 font-sans text-xs">
+                            Belum ada riwayat transaksi trading yang selesai.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                histBody.innerHTML = appState.orderHistory.map(h => {
+                    const isWin = h.pnl >= 0;
+                    return `
+                        <tr class="hover:bg-bgHover/50 transition">
+                            <td class="py-3 px-4 text-gray-400">${h.closedAt}</td>
+                            <td class="py-3 px-3 font-bold text-white">${h.symbol}</td>
+                            <td class="py-3 px-3">
+                                <span class="text-[11px] font-bold ${h.side === 'BUY' ? 'text-tradeUp' : 'text-tradeDown'}">
+                                    ${h.side === 'BUY' ? 'LONG' : 'SHORT'} ${h.leverage}x
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 text-gray-300 tabular-nums">${formatIDR(h.entryPrice)}</td>
+                            <td class="py-3 px-3 text-gray-200 tabular-nums">${formatIDR(h.exitPrice)}</td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded bg-bgCard text-gray-300 text-[11px] font-sans">${h.status}</span>
+                            </td>
+                            <td class="py-3 px-4 text-right font-bold tabular-nums ${isWin ? 'text-tradeUp' : 'text-tradeDown'}">
+                                ${isWin ? '+' : ''}${formatIDR(h.pnl)}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderWalletHistory() {
+            const tbody = document.getElementById('wallet-history-table-body');
+            document.getElementById('wallet-tx-count').textContent = `${appState.walletHistory.length} Transaksi`;
+
+            if (appState.walletHistory.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-gray-500 font-sans text-xs">
+                            Belum ada riwayat mutasi deposit atau penarikan dana.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = appState.walletHistory.map(tx => {
+                const isDeposit = tx.type === 'DEPOSIT';
+                const isSuccess = tx.status === 'Berhasil';
+                return `
+                    <tr class="hover:bg-bgHover/40 transition">
+                        <td class="py-3.5 px-5 font-semibold text-gray-200">${tx.id}</td>
+                        <td class="py-3.5 px-4 text-gray-400">${tx.time}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-1 rounded-md text-[11px] font-sans font-bold ${
+                                isDeposit ? 'bg-tradeUp/15 text-tradeUp' : 'bg-blue-500/15 text-blue-400'
+                            }">
+                                ${isDeposit ? 'TOP-UP / DEPOSIT' : 'TARIK DANA'}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-gray-300 font-sans">${tx.method}</td>
+                        <td class="py-3.5 px-4 font-bold tabular-nums ${isDeposit ? 'text-tradeUp' : 'text-white'}">
+                            ${isDeposit ? '+' : '-'}${formatIDR(tx.amount)}
+                        </td>
+                        <td class="py-3.5 px-4 text-gray-400 tabular-nums">${formatIDR(tx.fee)}</td>
+                        <td class="py-3.5 px-5 text-right">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-sans font-semibold ${
+                                isSuccess ? 'bg-tradeUp/15 text-tradeUp' : 'bg-amber-500/15 text-amber-400'
+                            }">
+                                <span class="w-1.5 h-1.5 rounded-full ${isSuccess ? 'bg-tradeUp' : 'bg-amber-400 animate-pulse'}"></span>
+                                ${tx.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function switchPortfolioTab(tab) {
+            ['positions', 'open-orders', 'history'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const content = document.getElementById(`content-${t}`);
+                if (t === tab) {
+                    btn.className = 'py-3 text-xs sm:text-sm font-semibold text-brandAccent border-b-2 border-brandAccent flex items-center gap-1.5';
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = 'py-3 text-xs sm:text-sm font-semibold text-gray-400 hover:text-white flex items-center gap-1.5';
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        let activeMainView = 'terminal';
+        function switchMainView(view) {
+            activeMainView = view;
+            const termView = document.getElementById('view-terminal');
+            const wallView = document.getElementById('view-wallet');
+            const navTerm = document.getElementById('nav-terminal');
+            const navWall = document.getElementById('nav-wallet');
+
+            if (view === 'terminal') {
+                termView.classList.remove('hidden');
+                wallView.classList.add('hidden');
+                navTerm.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-bgCard text-white border border-borderSubtle transition';
+                navWall.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-bgHover transition flex items-center gap-1.5';
+                drawChart();
+            } else {
+                termView.classList.add('hidden');
+                wallView.classList.remove('hidden');
+                navWall.className = 'px-3 py-1.5 rounded-lg text-sm font-medium bg-bgCard text-white border border-borderSubtle transition flex items-center gap-1.5';
+                navTerm.className = 'px-3 py-1.5 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-bgHover transition';
+                updateAllBalancesUI();
+                renderWalletHistory();
+            }
+        }
+
+        function toggleMobileView() {
+            switchMainView(activeMainView === 'terminal' ? 'wallet' : 'terminal');
+        }
+
+        // Reset Demo Account Modal Controls
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+        function confirmResetAccount() {
+            localStorage.removeItem(STORAGE_KEY);
+            appState = {
+                balance: 100000000,
+                positions: [],
+                openOrders: [],
+                orderHistory: [],
+                walletHistory: [
+                    {
+                        id: 'TRX-RESET-' + Date.now().toString().slice(-4),
+                        time: new Date().toLocaleString('id-ID'),
+                        type: 'DEPOSIT',
+                        method: 'Reset Saldo Akun Demo',
+                        amount: 100000000,
+                        fee: 0,
+                        status: 'Berhasil'
+                    }
+                ]
+            };
+            saveState();
+            updateAllBalancesUI();
+            updatePortfolioUI();
+            renderWalletHistory();
+            recalculateOrder();
+            closeResetModal();
+            showToast('Akun Demo Direset', 'Saldo telah dikembalikan ke Rp 100.000.000 dan riwayat dibersihkan.', 'success');
+        }
+
+        // =========================================================================
+        // 9. INITIALIZATION & CANVAS INTERACTION LISTENERS
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadState();
+            generateInitialCandles();
+            seedRecentTrades();
+            renderQuickAssetPills();
+            updateTickerUI();
+            updateOrderbookUI();
+            updateRecentTradesUI();
+            updatePortfolioUI();
+            renderWalletHistory();
+            recalculateOrder();
+
+            // Canvas Crosshair Mouse & Touch Events
+            const canvas = document.getElementById('trading-chart');
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                mousePos.x = e.clientX - rect.left;
+                mousePos.y = e.clientY - rect.top;
+                drawChart();
+            });
+            canvas.addEventListener('mouseleave', () => {
+                mousePos.x = null;
+                mousePos.y = null;
+                drawChart();
+            });
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    const rect = canvas.getBoundingClientRect();
+                    mousePos.x = e.touches[0].clientX - rect.left;
+                    mousePos.y = e.touches[0].clientY - rect.top;
+                    drawChart();
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchend', () => {
+                mousePos.x = null;
+                mousePos.y = null;
+                drawChart();
+            });
+
+            window.addEventListener('resize', drawChart);
+        });
+
+        window.onload = function () {
+            drawChart();
+            startMarketSimulation();
+        };
+    </script>
+</body>
+</html>
